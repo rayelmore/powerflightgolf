@@ -14,6 +14,6 @@ Sign-ups land in **Join Requests**; practice check-offs land in **Practice Log**
 
 ## Connecting the sheet
 Paste `apps-script/Code.gs` into the sheet (Extensions > Apps Script), deploy it as a Web app
-(Execute as: Me, Who has access: Anyone), and put the Web app URL in `API_URL` near the top of the script in `index.html`.
+(Execute as: Me, Who has access: Anyone), and the Web app URL is set as `API_URL` near the top of the script in `index.html`. To update the script, edit it in Apps Script and use Deploy > Manage deployments > Edit > New version so the URL stays the same.
 
 Contact: (501) 463-6673 · info@powerflightgolf.com · Riverview, FL 33579

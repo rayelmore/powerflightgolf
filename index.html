@@ -310,7 +310,7 @@ const day=n=>{const d=new Date();d.setDate(d.getDate()-n);return d.getFullYear()
 const fmt=iso=>!iso?'':new Date(iso+'T12:00').toLocaleDateString('en-US',{month:'short',day:'numeric'});
 
 /* Set API_URL to the Web app URL from deploying Code.gs in the Students sheet. */
-const API_URL='';
+const API_URL='https://script.google.com/macros/s/AKfycbwZa7IeQgrr6069T94_kFIwmAkWF8GUul_1V6yBSJqgAY22DlNxSHIoSo54z0-dQSG3bA/exec';
 const DEMO={name:'Jordan Avery',sample:1,prog:'t2',used:4,goal:'Break 90 by spring',
   next:'Sat · 9:00 AM — on-course playing lesson, 9 holes',
   base:[4,3,5,3,4,4],now:[6,5,6,5,5,5],hcp:{start:24,now:21,goal:17},

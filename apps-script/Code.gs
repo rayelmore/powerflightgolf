@@ -5,12 +5,13 @@
  * Students only ever receive their own record, looked up by student code.
  */
 
+const SHEET_ID = '1vpoZ1GAJcYRiYJf15gXM8tRgqeyxaV5MW1eQjGtE-h4';
 const SKILLS = ['Full swing', 'Short game', 'Putting', 'Course management', 'Power & distance', 'Mental game'];
 
 function doGet(e) {
   const code = String((e.parameter.code || '')).trim().toUpperCase();
   if (!code) return json({ error: 'missing code' });
-  const ss = SpreadsheetApp.getActive();
+  const ss = SpreadsheetApp.openById(SHEET_ID);
   const students = rows(ss.getSheetByName('Students'));
   const s = students.find(r => String(r['Student code']).toUpperCase() === code);
   if (!s) return json({ error: 'not found' });
@@ -48,7 +49,7 @@ function doGet(e) {
 
 function doPost(e) {
   const body = JSON.parse(e.postData.contents || '{}');
-  const ss = SpreadsheetApp.getActive();
+  const ss = SpreadsheetApp.openById(SHEET_ID);
   const lock = LockService.getScriptLock(); lock.waitLock(10000);
   try {
     if (body.action === 'join') {
