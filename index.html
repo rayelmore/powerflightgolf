@@ -152,6 +152,29 @@ textarea{min-height:96px;resize:vertical}
 footer{border-top:1px solid var(--line);padding:28px 0;color:var(--mut);font-size:14px}
 footer .wrap{display:flex;flex-wrap:wrap;gap:12px 24px;justify-content:space-between}
 footer a{color:var(--mut)}
+/* lesson media */
+.media{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;max-width:360px}
+.mtile{position:relative;display:block;width:100%;aspect-ratio:3/4;border-radius:10px;overflow:hidden;background:linear-gradient(160deg,var(--card2),#0d130c);border:1px solid var(--line);cursor:pointer;padding:0;color:var(--ink);font:inherit}
+.mtile:hover,.mtile:focus-visible{border-color:var(--g)}
+.mtile img{width:100%;height:100%;object-fit:cover;display:block}
+.mtile .ph{position:absolute;inset:0;display:grid;place-items:center;color:var(--mut)}
+.mtile .ph svg{width:44px;height:44px;fill:none;stroke:currentColor;stroke-width:1.5}
+.mtile .lb{position:absolute;left:6px;bottom:6px;right:6px;text-align:left;font:600 12px/1.3 "Barlow Condensed";letter-spacing:.03em;text-transform:uppercase;background:rgba(0,0,0,.72);padding:3px 8px;border-radius:8px;width:max-content;max-width:calc(100% - 12px)}
+.cmp .media{max-width:none}
+.angles{display:flex;gap:6px;margin:10px 0 2px}
+.angles button{background:none;border:1px solid var(--line);color:var(--mut);border-radius:99px;padding:4px 12px;font:600 14px "Barlow Condensed";cursor:pointer}
+.angles button.on{border-color:var(--g);color:var(--ink);background:rgba(61,191,47,.12)}
+.viewer{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.94);display:none;flex-direction:column;padding:max(12px,env(safe-area-inset-top)) 12px 12px}
+.viewer.on{display:flex}
+.viewer .vt{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.viewer .vt b{font:400 26px "Bebas Neue",sans-serif}
+.viewer .x{background:none;border:1px solid var(--line);color:var(--ink);border-radius:99px;width:40px;height:40px;font-size:22px;cursor:pointer}
+.viewer .vg{flex:1;display:grid;gap:10px;grid-template-columns:repeat(var(--n,1),minmax(0,1fr));max-width:900px;width:100%;margin:0 auto;min-height:0}
+.viewer .vc{display:flex;flex-direction:column;min-height:0}
+.viewer .vc span{font:600 14px "Barlow Condensed";color:var(--gold);margin-bottom:4px}
+.viewer iframe{flex:1;width:100%;border:0;border-radius:10px;background:#000;min-height:0}
+.viewer .demo-v{flex:1;display:grid;place-items:center;text-align:center;border:1px dashed var(--line);border-radius:10px;color:var(--mut);padding:16px}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
 </style>
 </head>
 <body>
@@ -250,6 +273,7 @@ footer a{color:var(--mut)}
     <div class="step" data-s="0"><h3 style="margin-top:14px">About you</h3>
       <div class="row2"><div><label for="j-name">Full name</label><input id="j-name" autocomplete="name" required></div><div><label for="j-phone">Mobile phone</label><input id="j-phone" type="tel" autocomplete="tel" required></div></div>
       <label for="j-email">Email</label><input id="j-email" type="email" autocomplete="email" required>
+      <div class="hp" aria-hidden="true"><label for="j-web">Website</label><input id="j-web" tabindex="-1" autocomplete="off"></div>
     </div>
     <div class="step" data-s="1"><h3 style="margin-top:14px">Your game today</h3>
       <label>Experience</label><div class="chips" data-f="exp"><button type="button" class="chip" data-a="Brand new">Brand new</button><button type="button" class="chip" data-a="A little">A little</button><button type="button" class="chip" data-a="Regular">Play regularly</button><button type="button" class="chip" data-a="Competitive">Competitive</button></div>
@@ -265,6 +289,7 @@ footer a{color:var(--mut)}
       <label>Days</label><div class="chips" data-f="days" data-multi="1"><button type="button" class="chip" data-a="Weekdays">Weekdays</button><button type="button" class="chip" data-a="Saturdays">Saturdays</button><button type="button" class="chip" data-a="Sundays">Sundays</button></div>
       <label>Times</label><div class="chips" data-f="times" data-multi="1"><button type="button" class="chip" data-a="Mornings">Mornings</button><button type="button" class="chip" data-a="Afternoons">Afternoons</button><button type="button" class="chip" data-a="Evenings">Evenings</button></div>
       <label for="j-more">Anything else Coach Ray should know? <span class="mut">(optional)</span></label><textarea id="j-more"></textarea>
+      <p class="sm mut" style="margin-top:12px">Lessons may include a quick swing photo or video, shared only with you in your Flight Deck. Students under 18 need a parent or guardian's okay.</p>
     </div>
     <div class="err" id="jerr" role="alert"></div>
     <div class="nav-btns"><button type="button" class="btn ghost" id="jback">Back</button><button type="submit" class="btn" id="jnext">Next</button></div>
@@ -289,6 +314,7 @@ footer a{color:var(--mut)}
   <a href="#deck" data-v="deck"><svg viewBox="0 0 24 24"><path d="M6 21V3M6 3h11l-3 4 3 4H6"/></svg>My Game</a>
 </nav>
 <div class="toast" id="toast"></div>
+<div class="viewer" id="viewer" role="dialog" aria-modal="true" aria-label="Swing video"><div class="vt"><b id="vtitle"></b><button class="x" id="vclose" aria-label="Close">×</button></div><div class="vg" id="vgrid"></div></div>
 
 <script>
 {
@@ -317,10 +343,10 @@ const DEMO={name:'Jordan Avery',sample:1,prog:'t2',used:4,goal:'Break 90 by spri
   focus:{title:'Clubface control through impact',why:'Your misses are mostly a face left open. Feel the lead hand turn over through the ball — the ball starts on line and draws back.',drills:[{id:'d1',n:'Split-hand swings',r:'3 × 10 slow-motion swings'},{id:'d2',n:'Toe-up to toe-up',r:'20 half swings, 8-iron'},{id:'d3',n:'Gate putting',r:'25 putts from 4 ft'}]},
   log:{[day(1)]:['Split-hand swings','Toe-up to toe-up'],[day(2)]:['Gate putting'],[day(3)]:['Split-hand swings'],[day(5)]:['Toe-up to toe-up']},
   notes:[
-   {d:day(6),t:'Lesson 4 · Clubface control',x:'Big step today. Once we neutralized your grip the slice turned into a gentle fade. Keep the new grip even when it feels strong.'},
+   {d:day(6),t:'Lesson 4 · Clubface control',dl:'demo',fo:'demo',x:'Big step today. Once we neutralized your grip the slice turned into a gentle fade. Keep the new grip even when it feels strong.'},
    {d:day(13),t:'Lesson 3 · Short game',x:'Chips: ball back, weight left, quiet wrists. Up-and-down rate in our test went from 2 of 10 to 5 of 10.'},
    {d:day(20),t:'Lesson 2 · Setup & alignment',x:'Built a pre-shot routine. Alignment stick at home every practice session.'},
-   {d:day(27),t:'Lesson 1 · Assessment',x:'Baseline set. Plan: face control, short game, then course management on the course.'}]};
+   {d:day(27),t:'Lesson 1 · Assessment',dl:'demo',fo:'demo',x:'Baseline set. Plan: face control, short game, then course management on the course.'}]};
 const progOf=id=>PROGS.find(p=>p.id===id)||PROGS[0];
 
 /* ---------- router ---------- */
@@ -370,7 +396,7 @@ function check(){const v=id=>$('#'+id).value.trim();
   if(js===4&&!picked('[data-f=days]').length)return'Pick at least one day.';return''}
 $('#jform').addEventListener('submit',e=>{e.preventDefault();const m=check();if(m){$('#jerr').textContent=m;return}if(js<NS-1){showStep(js+1);return}finish()});
 function finish(){const v=id=>$('#'+id).value.trim(),p=progOf(chosen);
-  const r={name:v('j-name'),phone:v('j-phone'),email:v('j-email'),exp:picked('[data-f=exp]')[0],hcp:v('j-hcp'),hand:$('#j-hand').value,pain:v('j-pain'),goals:picked('[data-f=goal]').join(', '),goal:v('j-goal'),prog:p.name,days:picked('[data-f=days]').join(', '),times:picked('[data-f=times]').join(', '),more:v('j-more')};
+  const r={name:v('j-name'),phone:v('j-phone'),email:v('j-email'),exp:picked('[data-f=exp]')[0],hcp:v('j-hcp'),hand:$('#j-hand').value,pain:v('j-pain'),goals:picked('[data-f=goal]').join(', '),goal:v('j-goal'),prog:p.name,days:picked('[data-f=days]').join(', '),times:picked('[data-f=times]').join(', '),more:v('j-more'),website:$('#j-web').value};
   const txt=`NEW STUDENT REQUEST — Power Flight Golf\n\nName: ${r.name}\nPhone: ${r.phone}\nEmail: ${r.email}\n\nProgram: ${p.name} ($${p.price.toLocaleString()}, ${p.unit})\nExperience: ${r.exp}\nHandicap / score: ${r.hcp||'—'}\nSwing: ${r.hand}\nFrustration: ${r.pain||'—'}\nGoals: ${[r.goals,r.goal].filter(Boolean).join(' — ')}\nAvailability: ${r.days}${r.times?' · '+r.times:''}\nNotes: ${r.more||'—'}`;
   const btn=$('#jnext');btn.disabled=true;btn.textContent='Sending…';
   const done=sent=>{btn.disabled=false;showDone(r,p,txt,sent);S.set('pfg_draft',{});S.set('pfg_js',0);js=0;window.scrollTo(0,0)};
@@ -411,10 +437,35 @@ async function renderDeck(){const code=S.get('pfg_code','');
     if(d.error){S.set('pfg_code','');return loginView(d.error==='not found'?'That code wasn\'t found. Check with Coach Ray.':'Something went wrong. Try again.')}
     cache[code]=d;drawDeck(d,code)}
   catch(e){S.set('pfg_code','');loginView('Couldn\'t reach your Flight Deck right now. Try again in a minute.')}}
+/* ---------- lesson media (Google Drive photos / videos) ---------- */
+const ANG={dl:'Down the line',fo:'Face on'};
+const okId=id=>id==='demo'||/^[-\w]{20,}$/.test(String(id||''));
+const camSvg='<svg viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3"/></svg>';
+function tile(id,label,attrs){if(!okId(id))return'';
+  const img=id==='demo'?'':`<img src="https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w480" alt="" loading="lazy" onerror="this.remove()">`;
+  return`<button type="button" class="mtile" ${attrs}><span class="ph">${camSvg}</span>${img}<span class="lb">${esc(label)}</span></button>`}
+const noteLabel=n=>(n.n?'Lesson '+n.n:n.t?String(n.t).split(' · ')[0]:'Lesson')+(n.d?' · '+fmt(n.d):'');
+function openViewer(title,items){const g=$('#vgrid');g.style.setProperty('--n',items.length);
+  g.innerHTML=items.map(it=>`<div class="vc">${items.length>1?`<span>${esc(it.label)}</span>`:''}${it.id==='demo'
+    ?'<div class="demo-v"><div>'+camSvg.replace('<svg','<svg width="48" height="48" fill="none" stroke="currentColor"')+'<p>Your lesson swing video plays here.</p></div></div>'
+    :`<iframe src="https://drive.google.com/file/d/${encodeURIComponent(it.id)}/preview" allow="autoplay; fullscreen" allowfullscreen title="${esc(it.label)}"></iframe>`}</div>`).join('');
+  $('#vtitle').textContent=title;$('#viewer').classList.add('on');document.body.style.overflow='hidden';$('#vclose').focus()}
+function closeViewer(){$('#viewer').classList.remove('on');$('#vgrid').innerHTML='';document.body.style.overflow=''}
+$('#vclose').onclick=closeViewer;$('#viewer').addEventListener('click',e=>{if(e.target.id==='viewer')closeViewer()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#viewer').classList.contains('on'))closeViewer()});
+let cmpAngle='dl';
+function compareCard(notes){const by={};
+  for(const a of ['dl','fo']){const w=notes.filter(n=>okId(n[a]));if(w.length>1)by[a]={then:w[w.length-1],now:w[0]}}
+  const angs=Object.keys(by);if(!angs.length)return'';if(!by[cmpAngle])cmpAngle=angs[0];const c=by[cmpAngle];
+  return`<div class="card cmp"><span class="tier cond" style="color:var(--gold)">Then vs. now</span><h3 style="margin-top:4px">See how far your swing has come</h3>
+   ${angs.length>1?`<div class="angles">${angs.map(a=>`<button type="button" data-ang="${a}" class="${a===cmpAngle?'on':''}">${ANG[a]}</button>`).join('')}</div>`:`<p class="sm mut">${ANG[cmpAngle]}</p>`}
+   <div class="media">${tile(c.then[cmpAngle],'Then · '+noteLabel(c.then),'data-cmp="1"')}${tile(c.now[cmpAngle],'Now · '+noteLabel(c.now),'data-cmp="1"')}</div>
+   <button type="button" class="btn sm" style="margin-top:12px" data-cmp="1">Watch side by side</button></div>`}
+
 function drawDeck(st,code){const el=$('#deck');
   const p=st.prog?progOf(st.prog):null,pname=st.program||(p&&p.name)||'',total=+(st.total||(p&&p.lessons)||0),used=+(st.used||0),left=Math.max(0,total-used);
   st.log=st.log||{};const todays=st.log[day(0)]||[],sk=streak(st.log),drills=(st.focus&&st.focus.drills)||[];
-  const notes=(st.notes||[]).length?st.notes.map(n=>`<div class="note"><div class="d">${n.d?esc(fmt(n.d))+' · ':''}${n.n?'Lesson '+esc(n.n)+' · ':''}${esc(n.t)}</div><p>${esc(n.x)}</p></div>`).join(''):'<p class="mut">Your first recap appears after lesson one.</p>';
+  const notes=(st.notes||[]).length?st.notes.map((n,i)=>`<div class="note"><div class="d">${n.d?esc(fmt(n.d))+' · ':''}${n.n?'Lesson '+esc(n.n)+' · ':''}${esc(n.t)}</div><p>${esc(n.x)}</p>${okId(n.dl)||okId(n.fo)?`<div class="media">${tile(n.dl,ANG.dl,`data-m="${i}" data-a="dl"`)}${tile(n.fo,ANG.fo,`data-m="${i}" data-a="fo"`)}</div>`:''}</div>`).join(''):'<p class="mut">Your first recap appears after lesson one.</p>';
   const h=v=>blank(v)?'—':esc(v);
   el.innerHTML=`<div class="deck-head"><div><span class="mut sm">${code==='SAMPLE'?'Sample student · ':''}${esc(pname)}</span><h1>${esc(st.name)}</h1><p class="mut">Goal: ${esc(st.goal||'Set at your assessment')}</p></div>
    <div style="text-align:right"><div class="big">${used}${total?`<span style="color:var(--mut);font-size:.5em"> / ${total}</span>`:''}</div><span class="mut sm">lessons played${total?' · '+left+' to go':''}</span></div></div>
@@ -426,6 +477,7 @@ function drawDeck(st,code){const el=$('#deck');
      <div class="card"><span class="tier cond" style="color:var(--gold)">Working on</span><h3 style="margin-top:4px">${esc((st.focus&&st.focus.title)||'Set at your next lesson')}</h3><p class="mut sm">${esc((st.focus&&st.focus.why)||'')}</p>
       <div style="margin-top:8px">${drills.map(d=>`<label class="drill" style="margin:0;color:var(--ink);font:inherit"><input type="checkbox" data-d="${esc(d.n)}" ${todays.includes(d.n)?'checked':''}><span><b>${esc(d.n)}</b><span>${esc(d.r)}</span></span></label>`).join('')}</div>
       ${drills.length?'<p class="sm mut" style="margin-top:10px">Check off today\'s practice — Coach Ray sees your streak.</p>':''}</div>
+     ${compareCard(st.notes||[])}
      <div class="card"><h3>Coach's notes</h3>${notes}</div>
     </div>
     <div style="display:grid;gap:16px;align-content:start">
@@ -439,6 +491,10 @@ function drawDeck(st,code){const el=$('#deck');
   $$('#deck [data-d]').forEach(cb=>cb.onchange=()=>{const t=day(0),n=cb.dataset.d,a=new Set(st.log[t]||[]);cb.checked?a.add(n):a.delete(n);if(a.size)st.log[t]=[...a];else delete st.log[t];
     if(code!=='SAMPLE')post({action:'practice',code,drill:n,done:cb.checked,date:t}).catch(()=>toast('Couldn\'t save — check your connection'));
     if(cb.checked)toast('Nice work — logged!');drawDeck(st,code)});
+  $$('#deck [data-m]').forEach(b=>b.onclick=()=>{const n=st.notes[+b.dataset.m],a=b.dataset.a;openViewer(ANG[a]+' · '+noteLabel(n),[{id:n[a],label:ANG[a]}])});
+  $$('#deck [data-ang]').forEach(b=>b.onclick=()=>{cmpAngle=b.dataset.ang;drawDeck(st,code)});
+  $$('#deck [data-cmp]').forEach(b=>b.onclick=()=>{const w=(st.notes||[]).filter(n=>okId(n[cmpAngle]));if(w.length<2)return;
+    openViewer('Then vs. now · '+ANG[cmpAngle],[{id:w[w.length-1][cmpAngle],label:'Then · '+noteLabel(w[w.length-1])},{id:w[0][cmpAngle],label:'Now · '+noteLabel(w[0])}])});
   $('#lo').onclick=()=>{S.set('pfg_code','');delete cache[code];loginView()}}
 
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));

@@ -19,7 +19,8 @@ function doGet(e) {
   const lessons = rows(ss.getSheetByName('Lessons'))
     .filter(r => String(r['Student code']).toUpperCase() === code)
     .sort((a, b) => b['Lesson #'] - a['Lesson #'])
-    .map(r => ({ n: r['Lesson #'], d: r['Date'] ? iso(r['Date']) : '', t: r['Title'], x: r["Coach's recap"] }));
+    .map(r => ({ n: r['Lesson #'], d: r['Date'] ? iso(r['Date']) : '', t: r['Title'], x: r["Coach's recap"],
+      dl: media(r['Down the line']), fo: media(r['Face on']) }));
 
   const drills = rows(ss.getSheetByName('Drills'))
     .filter(r => String(r['Student code']).toUpperCase() === code && String(r['Active']).toLowerCase() !== 'no')
@@ -54,18 +55,27 @@ function doPost(e) {
   try {
     if (body.action === 'join') {
       const r = body.request || {};
-      ss.getSheetByName('Join Requests').appendRow([new Date(), r.name, "'" + (r.phone || ''), r.email, r.prog,
-        r.exp, r.hcp, r.hand, r.pain, [r.goals, r.goal].filter(Boolean).join(' — '),
-        [r.days, r.times].filter(Boolean).join(' · '), r.more, 'New']);
-      MailApp.sendEmail(Session.getEffectiveUser().getEmail(), 'New student request: ' + r.name,
+      if (r.website) return json({ ok: true });            // hidden field only bots fill in: drop quietly
+      const cache = CacheService.getScriptCache();
+      const n = Number(cache.get('joins') || 0);            // flood guard: at most 15 requests an hour
+      if (n >= 15) return json({ error: 'busy' });
+      cache.put('joins', String(n + 1), 3600);
+      const c = k => clean(r[k]);
+      ss.getSheetByName('Join Requests').appendRow([new Date(), c('name'), "'" + clean(r.phone, 30).replace(/^'/, ''), c('email'), c('prog'),
+        c('exp'), c('hcp'), c('hand'), c('pain'), clean([r.goals, r.goal].filter(Boolean).join(' — ')),
+        clean([r.days, r.times].filter(Boolean).join(' · ')), c('more'), 'New']);
+      MailApp.sendEmail(Session.getEffectiveUser().getEmail(), 'New student request: ' + clean(r.name, 80),
         'A new join request is in the Power Flight Golf – Students sheet (Join Requests tab).\n\n' +
-        r.name + ' · ' + (r.phone || '') + ' · ' + (r.email || '') + '\nProgram: ' + r.prog);
+        clean(r.name, 80) + ' · ' + clean(r.phone, 30) + ' · ' + clean(r.email, 120) + '\nProgram: ' + clean(r.prog, 60));
       return json({ ok: true });
     }
     if (body.action === 'practice') {
       const code = String(body.code || '').toUpperCase();
       const exists = rows(ss.getSheetByName('Students')).some(r => String(r['Student code']).toUpperCase() === code);
       if (!exists) return json({ error: 'not found' });
+      const known = rows(ss.getSheetByName('Drills'))      // only the student's own assigned drills can be logged
+        .some(r => String(r['Student code']).toUpperCase() === code && String(r['Drill']) === String(body.drill));
+      if (!known) return json({ error: 'unknown drill' });
       const sh = ss.getSheetByName('Practice Log');
       const today = /^\d{4}-\d\d-\d\d$/.test(body.date || '') ? body.date : iso(new Date());
       const data = sh.getDataRange().getValues();
@@ -89,5 +99,19 @@ function rows(sh) {
 function iso(d) {
   if (typeof d === 'string' && /^'?\d{4}-\d\d-\d\d/.test(d)) return d.replace("'", '').slice(0, 10);
   return Utilities.formatDate(d instanceof Date ? d : new Date(d), Session.getScriptTimeZone(), 'yyyy-MM-dd');
+}
+// Text from the public form is stored as plain text, never as a formula, and kept to a sane length.
+function clean(v, max) {
+  let t = String(v == null ? '' : v).trim().slice(0, max || 1000);
+  if (/^[=+\-@\t\r]/.test(t)) t = "'" + t;
+  return t;
+}
+// A lesson photo/video cell holds a Google Drive share link. The app gets only the file id.
+// The file (or its folder) must be shared "Anyone with the link – Viewer".
+function media(v) {
+  const t = String(v || '').trim();
+  if (!t) return null;
+  const m = t.match(/\/d\/([-\w]{20,})/) || t.match(/[?&]id=([-\w]{20,})/) || t.match(/^([-\w]{20,})$/);
+  return m ? m[1] : null;
 }
 function json(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
