@@ -175,6 +175,22 @@ footer a{color:var(--mut)}
 .viewer iframe{flex:1;width:100%;border:0;border-radius:10px;background:#000;min-height:0}
 .viewer .demo-v{flex:1;display:grid;place-items:center;text-align:center;border:1px dashed var(--line);border-radius:10px;color:var(--mut);padding:16px}
 .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+/* coach view */
+.cv-stats{margin:18px 0 4px;border:1px solid var(--line);border-radius:var(--r);background:var(--card)}
+.flag{display:inline-block;font:600 13px "Barlow Condensed";padding:2px 9px;border-radius:999px;background:rgba(212,160,23,.14);color:var(--gold);border:1px solid rgba(212,160,23,.4);margin:4px 4px 0 0}
+.flag.ok{background:rgba(61,191,47,.12);color:var(--gl);border-color:rgba(61,191,47,.35)}
+.att{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);cursor:pointer;background:none;border-left:0;border-right:0;border-top:0;width:100%;text-align:left;color:var(--ink);font:inherit}
+.att:last-child{border-bottom:0}
+.sc{cursor:pointer;transition:border-color .2s}.sc:hover,.sc:focus-visible{border-color:var(--gd)}.sc.open{border-color:var(--g)}
+.sc .top2{display:flex;justify-content:space-between;gap:10px;align-items:start}
+.sc h3{font-size:28px}
+.lbar{height:8px;border-radius:4px;background:var(--bg2);overflow:hidden;margin-top:6px}.lbar i{display:block;height:100%;background:var(--g);border-radius:4px}
+.kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;font-size:15px;margin-top:10px}.kv dt{color:var(--mut)}.kv dd{margin:0}
+.sc .more{display:none;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}.sc.open .more{display:block}
+.sc .streak i{height:18px}
+.drow{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:15px}.drow:last-child{border:0}
+.sortc{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:22px 0 12px}
+.sortc .chip{min-height:38px;padding:6px 14px;font-size:14px}
 </style>
 </head>
 <body>
@@ -300,11 +316,14 @@ footer a{color:var(--mut)}
 <!-- FLIGHT DECK -->
 <section class="view" id="v-deck"><div class="wrap band" id="deck"></div></section>
 
+<!-- COACH VIEW (passcode protected; open powerflightgolf.com/#coach) -->
+<section class="view" id="v-coach"><div class="wrap band" id="coach"></div></section>
+
 </main>
 
 <footer><div class="wrap">
   <span>© 2026 Power Flight Golf LLC · Riverview, FL 33579</span>
-  <span><span class="nowrap">(501) 463-6673</span> · info@powerflightgolf.com</span>
+  <span><span class="nowrap">(501) 463-6673</span> · info@powerflightgolf.com · <a href="#coach">Coach</a></span>
 </div></footer>
 
 <nav class="tabs" aria-label="App">
@@ -350,11 +369,11 @@ const DEMO={name:'Jordan Avery',sample:1,prog:'t2',used:4,goal:'Break 90 by spri
 const progOf=id=>PROGS.find(p=>p.id===id)||PROGS[0];
 
 /* ---------- router ---------- */
-const VIEWS=['home','programs','join','deck'];
+const VIEWS=['home','programs','join','deck','coach'];
 function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'home';
   $$('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));
   $$('[data-v]').forEach(a=>a.classList.toggle('on',a.dataset.v===v));
-  if(v==='deck')renderDeck(); if(v==='join')showStep(js);
+  if(v==='deck')renderDeck(); if(v==='coach')renderCoach(); if(v==='join')showStep(js);
   window.scrollTo(0,0)}
 addEventListener('hashchange',route);
 
@@ -497,6 +516,79 @@ function drawDeck(st,code){const el=$('#deck');
     openViewer('Then vs. now · '+ANG[cmpAngle],[{id:w[w.length-1][cmpAngle],label:'Then · '+noteLabel(w[w.length-1])},{id:w[0][cmpAngle],label:'Now · '+noteLabel(w[0])}])});
   $('#lo').onclick=()=>{S.set('pfg_code','');delete cache[code];loginView()}}
 
+
+/* ---------- coach view ---------- */
+const daysAgo=iso=>{if(!iso)return null;const a=new Date(iso+'T12:00'),b=new Date(day(0)+'T12:00');return Math.round((b-a)/864e5)};
+const ago=n=>n===null?'never':n===0?'today':n===1?'yesterday':n+' days ago';
+const avg=a=>{if(!a||a.some(v=>v===null||v===undefined))return null;return a.reduce((x,y)=>x+ +y,0)/a.length};
+let coachData=null,coachSort=S.get('pfg_csort','attn'),coachOpen=new Set();
+function coachInfo(s){const total=+(s.total||0),used=+(s.used||0),left=total?Math.max(0,total-used):null;
+  const pdays=Object.keys(s.log||{}).filter(d=>(s.log[d]||[]).length).sort();const lastP=pdays.length?pdays[pdays.length-1]:'';
+  const pAgo=daysAgo(lastP),lAgo=s.last&&s.last.d?daysAgo(s.last.d):null,wk=pdays.filter(d=>daysAgo(d)<7).length;
+  const flags=[];const active=left===null||left>0;
+  if(total&&left===0)flags.push('Program complete · renewal');else if(total&&left===1)flags.push('1 lesson left');
+  if(active&&(s.drills||[]).length&&(pAgo===null||pAgo>=7))flags.push(pAgo===null?'No practice in 30 days':'No practice in '+pAgo+' days');
+  if(active&&blank(s.next))flags.push('No next lesson set');
+  if(active&&lAgo!==null&&lAgo>21)flags.push('No lesson in '+lAgo+' days');
+  return{total,used,left,lastP,pAgo,lAgo,wk,flags,sk:streak(s.log||{})}}
+function coachLogin(msg){$('#coach').innerHTML=`<div class="login card"><img src="icons/logo.webp" alt="" width="80" height="80" style="margin:0 auto"><h1 style="font-size:40px">Coach View</h1><p class="mut">Every student's progress on one screen.</p>
+  <form id="cf"><label for="ck" style="text-align:left">Coach passcode</label><input id="ck" type="password" autocomplete="current-password"><div class="err" id="cerr">${esc(msg||'')}</div><button class="btn" style="width:100%">Open Coach View</button></form>
+  <p class="demo">This device stays signed in until you tap Sign out.</p></div>`;
+  $('#cf').onsubmit=e=>{e.preventDefault();const k=$('#ck').value.trim();if(!k){$('#cerr').textContent='Enter your coach passcode.';return}S.set('pfg_coach',k);coachData=null;renderCoach()}}
+async function renderCoach(force){const key=S.get('pfg_coach','');if(!key)return coachLogin();
+  if(coachData&&!force)return drawCoach(coachData);
+  if(!coachData)$('#coach').innerHTML='<p class="mut" style="text-align:center;padding:80px 0">Loading your students…</p>';
+  try{const d=await post({action:'coach',key});
+    if(d.error){if(d.error==='bad key'||d.error==='locked'||d.error==='not set up')S.set('pfg_coach','');
+      return coachLogin({'bad key':'That passcode didn\'t match.','locked':'Too many wrong tries. Coach View is locked for an hour.','not set up':'The coach passcode isn\'t set up in the Apps Script yet.'}[d.error]||'Something went wrong. Try again.')}
+    coachData=d;drawCoach(d);if(force)toast('Updated')}
+  catch(e){if(coachData)return toast('Couldn\'t refresh — check your connection');$('#coach').innerHTML=`<div class="login card"><h3>Couldn't reach the sheet</h3><p class="mut">Check your connection and try again.</p><button class="btn" style="margin-top:14px" id="cretry">Try again</button></div>`;$('#cretry').onclick=()=>renderCoach()}}
+function drawCoach(d){const list=(d.students||[]).map(s=>({s,i:coachInfo(s)}));
+  const n=list.length,pw=list.filter(x=>x.i.wk>0).length,lessonsLeft=list.reduce((a,x)=>a+(x.i.left||0),0),joins=d.joins||[];
+  const att=list.filter(x=>x.i.flags.length);
+  const sorters={attn:(a,b)=>b.i.flags.length-a.i.flags.length||String(a.s.name).localeCompare(b.s.name),
+    name:(a,b)=>String(a.s.name).localeCompare(b.s.name),
+    practice:(a,b)=>(a.i.pAgo??999)-(b.i.pAgo??999),
+    left:(a,b)=>(a.i.left??999)-(b.i.left??999)};
+  list.sort(sorters[coachSort]||sorters.attn);
+  const h=v=>blank(v)?'—':esc(v);
+  const card=({s,i})=>{const b=avg(s.base),nw=avg(s.now),open=coachOpen.has(s.code);
+    const hc=s.hcp||{},hDelta=(hc.start!=null&&hc.now!=null)?(hc.start-hc.now):null;
+    return`<div class="card sc${open?' open':''}" tabindex="0" role="button" aria-expanded="${open}" data-sc="${esc(s.code)}">
+     <div class="top2"><div><span class="pill">${esc(s.program||'No program set')}</span><h3 style="margin-top:6px">${esc(s.name)}</h3></div>
+      <div style="text-align:right;flex:none"><div class="big" style="font-size:38px">${i.used}${i.total?`<span style="color:var(--mut);font-size:.5em"> / ${i.total}</span>`:''}</div><span class="mut sm">lessons${i.left!==null?' · '+i.left+' left':''}</span></div></div>
+     ${i.total?`<div class="lbar"><i style="width:${Math.min(100,i.used/i.total*100)}%"></i></div>`:''}
+     <div>${i.flags.length?i.flags.map(f=>`<span class="flag">${esc(f)}</span>`).join(''):'<span class="flag ok">On track</span>'}</div>
+     <dl class="kv"><dt>Next lesson</dt><dd>${h(s.next)}</dd><dt>Last lesson</dt><dd>${s.last?esc((s.last.d?fmt(s.last.d)+' · ':'')+(s.last.t||'Lesson '+s.last.n)):'None yet'}</dd>
+      <dt>Practice</dt><dd>${i.pAgo===null?'None in 30 days':'Last '+ago(i.pAgo)+' · '+i.wk+' day'+(i.wk===1?'':'s')+' this week'}${i.sk>1?' · '+i.sk+'-day streak':''}</dd></dl>
+     <div class="streak" aria-label="Practice, last 14 days">${Array.from({length:14},(_,k)=>`<i class="${(s.log||{})[day(13-k)]?.length?'on':''}" title="${fmt(day(13-k))}"></i>`).join('')}</div>
+     <div class="more">
+      <dl class="kv" style="margin-top:0"><dt>Goal</dt><dd>${h(s.goal)}</dd><dt>Working on</dt><dd>${h(s.focus)}</dd>
+       <dt>Handicap</dt><dd>${h(hc.start)} → <b style="color:var(--g)">${h(hc.now)}</b> · goal ${h(hc.goal)}${hDelta?` <span class="mut">(${hDelta>0?'down ':'up '}${Math.abs(+hDelta.toFixed(1))})</span>`:''}</dd>
+       <dt>Skills</dt><dd>${b===null||nw===null?'Not rated yet':`avg ${b.toFixed(1)} → <b style="color:var(--g)">${nw.toFixed(1)}</b>`}</dd>
+       <dt>Code</dt><dd class="cond">${esc(s.code)}</dd></dl>
+      ${b!==null&&nw!==null?SKILLS.map((k,j)=>`<div class="skill"><div class="t"><span>${k}</span><span class="nowrap">${+s.base[j]} → <b style="color:var(--g)">${+s.now[j]}</b></span></div><div class="bar"><i class="b1" style="width:${+s.now[j]*10}%"></i><i class="b0" style="width:${Math.min(+s.base[j],+s.now[j])*10}%"></i></div></div>`).join(''):''}
+      <h3 style="font-size:20px;margin-top:16px">Homework · last 30 days</h3>
+      ${(s.drills||[]).length?s.drills.map(x=>`<div class="drow"><span><b>${esc(x.n)}</b><br><span class="mut sm">${esc(x.r)}</span></span><span class="nowrap ${x.c?'':'mut'}">${x.c} day${x.c===1?'':'s'}</span></div>`).join(''):'<p class="mut sm">No drills assigned.</p>'}
+      ${s.last&&s.last.x?`<h3 style="font-size:20px;margin-top:16px">Latest recap</h3><p class="sm" style="color:#d7e2d4">${esc(s.last.x)}</p>${s.last.media?'<p class="sm mut">Includes swing video.</p>':''}`:''}
+     </div></div>`};
+  $('#coach').innerHTML=`<div class="deck-head"><div><span class="mut sm">${new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})}</span><h1>Coach View</h1></div>
+    <div style="display:flex;gap:8px"><button class="btn sm" id="crf">Refresh</button><button class="btn sm ghost" id="cso">Sign out</button></div></div>
+   <div class="stats cv-stats"><div><b>${n}</b><span>Students</span></div><div><b>${pw}<span style="font-size:.55em;color:var(--mut)"> / ${n}</span></b><span>Practiced this week</span></div><div><b>${lessonsLeft}</b><span>Lessons left to teach</span></div><div><b style="color:${joins.length?'var(--gold)':'var(--g)'}">${joins.length}</b><span>New sign-ups</span></div></div>
+   <div class="grid" style="margin-top:16px">
+    <div class="card"><h3>Needs attention</h3>${att.length?att.map(({s,i})=>`<button class="att" data-go="${esc(s.code)}"><b>${esc(s.name)}</b><span style="text-align:right">${i.flags.map(f=>`<span class="flag">${esc(f)}</span>`).join('')}</span></button>`).join(''):'<p class="mut">Everyone is on track. 🏌️</p>'}</div>
+    ${joins.length?`<div class="card" style="border-color:var(--gold)"><h3>New sign-ups</h3>${joins.map(j=>`<div class="drow"><span><b>${esc(j.name)}</b><br><span class="mut sm">${esc((PROGS.find(p=>p.id===j.prog)||{}).name||j.prog||'')}${j.d?' · '+esc(fmt(j.d)):''}</span></span><span class="nowrap">${j.phone?`<a href="sms:${esc(String(j.phone).replace(/[^\d+]/g,''))}">Text</a>`:''}${j.email?` · <a href="mailto:${esc(j.email)}">Email</a>`:''}</span></div>`).join('')}<p class="sm mut" style="margin-top:8px">Change Status from "New" in the Join Requests tab once you've reached out.</p></div>`:''}
+   </div>
+   <div class="sortc"><span class="mut sm" style="margin-right:4px">Sort</span>${[['attn','Needs attention'],['name','Name'],['practice','Recent practice'],['left','Lessons left']].map(([k,l])=>`<button class="chip${coachSort===k?' on':''}" data-sort="${k}">${l}</button>`).join('')}</div>
+   ${n?`<div class="grid" style="align-items:start">${list.map(card).join('')}</div>`:'<p class="mut">No students in the sheet yet.</p>'}
+   <p class="sm mut" style="margin-top:18px">Tap a student for goals, handicap, skills, homework and the latest recap. Edits happen in the Google Sheet; tap Refresh to see them.</p>`;
+  $('#crf').onclick=()=>renderCoach(true);
+  $('#cso').onclick=()=>{S.set('pfg_coach','');coachData=null;coachOpen.clear();coachLogin()};
+  $$('#coach [data-sort]').forEach(b=>b.onclick=()=>{coachSort=b.dataset.sort;S.set('pfg_csort',coachSort);drawCoach(d)});
+  const tog=el=>{const c=el.dataset.sc;coachOpen.has(c)?coachOpen.delete(c):coachOpen.add(c);el.classList.toggle('open');el.setAttribute('aria-expanded',coachOpen.has(c))};
+  $$('#coach [data-sc]').forEach(el=>{el.onclick=e=>{if(e.target.closest('a'))return;tog(el)};el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();tog(el)}}});
+  $$('#coach [data-go]').forEach(b=>b.onclick=()=>{const el=$(`#coach [data-sc="${CSS.escape(b.dataset.go)}"]`);if(!el)return;if(!coachOpen.has(b.dataset.go))tog(el);el.scrollIntoView({behavior:'smooth',block:'center'})});
+}
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 route();
 }

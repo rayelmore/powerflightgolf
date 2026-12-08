@@ -18,6 +18,14 @@ Each row in **Lessons** can have a **Down the line** and a **Face on** column. P
 "Anyone with the link – Viewer" so they play in the app. The Flight Deck shows them under the recap,
 and once a student has two lessons with the same angle, a "Then vs. now" card compares the first and latest.
 
+## Coach View
+Open powerflightgolf.com/#coach (or tap **Coach** in the footer) to see every student on one screen:
+lessons used and left, last and next lesson, practice in the last 14 days, homework done per drill,
+handicap and skill changes, the latest recap, and new sign-ups. Students needing a nudge are flagged
+(no practice in 7+ days, no next lesson set, no lesson in 3+ weeks, program ending).
+It's protected by a passcode stored in Apps Script under Project Settings > Script properties as `COACH_KEY`
+(at least 8 characters). Eight wrong tries in an hour locks the Coach View for that hour.
+
 ## Connecting the sheet
 Paste `apps-script/Code.gs` into the sheet (Extensions > Apps Script), deploy it as a Web app
 (Execute as: Me, Who has access: Anyone), and the Web app URL is set as `API_URL` near the top of the script in `index.html`. To update the script, edit it in Apps Script and use Deploy > Manage deployments > Edit > New version so the URL stays the same.

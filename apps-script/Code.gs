@@ -3,6 +3,7 @@
  * Paste into the "Power Flight Golf – Students" sheet: Extensions > Apps Script.
  * Deploy > New deployment > Web app: Execute as "Me", Who has access "Anyone".
  * Students only ever receive their own record, looked up by student code.
+ * The Coach View (all students) needs the COACH_KEY passcode set in Script properties.
  */
 
 const SHEET_ID = '1vpoZ1GAJcYRiYJf15gXM8tRgqeyxaV5MW1eQjGtE-h4';
@@ -50,6 +51,7 @@ function doGet(e) {
 
 function doPost(e) {
   const body = JSON.parse(e.postData.contents || '{}');
+  if (body.action === 'coach') return coachRoster(body);
   const ss = SpreadsheetApp.openById(SHEET_ID);
   const lock = LockService.getScriptLock(); lock.waitLock(10000);
   try {
@@ -90,6 +92,60 @@ function doPost(e) {
     }
     return json({ error: 'unknown action' });
   } finally { lock.releaseLock(); }
+}
+
+/* ---------- Coach View ----------
+ * The app's #coach screen posts { action: 'coach', key }. The key must match the Script Property COACH_KEY
+ * (Apps Script: Project Settings > Script properties). After 8 wrong keys in an hour the Coach View locks for that hour.
+ * Kept outside the write lock: it only reads. */
+function coachRoster(body) {
+  const want = PropertiesService.getScriptProperties().getProperty('COACH_KEY');
+  if (!want || want.length < 8) return json({ error: 'not set up' });
+  const cache = CacheService.getScriptCache();
+  const bad = Number(cache.get('coach_bad') || 0);
+  if (bad >= 8) return json({ error: 'locked' });
+  if (String(body.key || '') !== want) { cache.put('coach_bad', String(bad + 1), 3600); return json({ error: 'bad key' }); }
+
+  const ss = SpreadsheetApp.openById(SHEET_ID);
+  const U = v => String(v || '').trim().toUpperCase();
+  const today = iso(new Date());
+  const d30 = new Date(); d30.setDate(d30.getDate() - 30); const since = iso(d30);
+  const num = v => (v === '' || v === null || v === undefined || isNaN(Number(v))) ? null : Number(v);
+
+  const lessons = rows(ss.getSheetByName('Lessons'));
+  const drills = rows(ss.getSheetByName('Drills')).filter(r => String(r['Active']).toLowerCase() !== 'no');
+  const practice = rows(ss.getSheetByName('Practice Log')).filter(r => r['Date'] && iso(r['Date']) >= since);
+
+  const students = rows(ss.getSheetByName('Students')).filter(s => U(s['Student code'])).map(s => {
+    const code = U(s['Student code']);
+    const mine = lessons.filter(r => U(r['Student code']) === code).sort((a, b) => b['Lesson #'] - a['Lesson #']);
+    const last = mine[0];
+    const log = {};
+    practice.filter(r => U(r['Student code']) === code)
+      .forEach(r => { const d = iso(r['Date']); (log[d] = log[d] || []).push(String(r['Drill'])); });
+    const md = drills.filter(r => U(r['Student code']) === code).map(r => {
+      const n = String(r['Drill']);
+      return { n, r: r['Reps or goal'], c: Object.values(log).filter(a => a.includes(n)).length };
+    });
+    return {
+      code, name: s['Name'], program: s['Program'],
+      total: num(s['Lessons in program']), used: num(s['Lessons played']),
+      goal: s['Goal'], next: s['Next lesson'] instanceof Date ? iso(s['Next lesson']) : s['Next lesson'],
+      focus: s['Working on'],
+      hcp: { start: num(s['Handicap start']), now: num(s['Handicap now']), goal: num(s['Handicap goal']) },
+      base: SKILLS.map(k => num(s[k + ' start'])), now: SKILLS.map(k => num(s[k + ' now'])),
+      last: last ? { n: last['Lesson #'], d: last['Date'] ? iso(last['Date']) : '', t: last['Title'], x: last["Coach's recap"],
+        media: !!(media(last['Down the line']) || media(last['Face on'])) } : null,
+      drills: md, log
+    };
+  });
+
+  // New sign-ups: Status is the 13th column the join form writes.
+  const jr = ss.getSheetByName('Join Requests').getDataRange().getValues(); jr.shift();
+  const joins = jr.filter(r => r.join('') !== '' && String(r[12]).trim().toLowerCase() === 'new')
+    .map(r => ({ d: r[0] ? iso(r[0]) : '', name: r[1], phone: String(r[2]).replace(/^'/, ''), email: r[3], prog: r[4] }));
+
+  return json({ today, students, joins });
 }
 
 function rows(sh) {
